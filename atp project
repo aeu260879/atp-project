@@ -1,0 +1,375 @@
+import datetime
+
+# 1. Database
+
+food_courts = {
+
+    "Lord's restaurant": {
+        "rating": 4.7,
+        "price_category": "A bit expensive",
+        "menu": [
+            "Chicken Biryani",
+            "Kothu Porotta",
+            "Paneer Butter Masala",
+            "Butter Chicken",
+            "Chilly Chicken"
+        ],
+        "crowd_by_hour": {
+            "8.5-12": "Low",
+            "12-15": "High",
+            "15-18": "Low",
+            "18-22": "High"
+        }
+    },
+
+    "mohabbat thalassery biriyani": {
+        "rating": 4.0,
+        "price_category": "Moderately priced",
+        "menu": [
+            "Kabsa",
+            "Chicken Biriyani",
+            "Fresh Lime"
+        ],
+        "crowd_by_hour": {
+            "8.5-12": "Low",
+            "12-15": "High",
+            "15-18": "Medium",
+            "18-22": "Medium"
+        }
+    },
+
+    "MSN": {
+        "rating": 4.5,
+        "price_category": "Budget friendly",
+        "menu": [
+            "Meals",
+            "Fish Fry",
+            "Beef Roast"
+        ],
+        "crowd_by_hour": {
+            "11.5-12": "Low",
+            "12-13.5": "Low"
+        },
+        "opening_time": "11:30",
+        "closing_time": "13:30"
+    },
+
+    "Jith Fast Foods": {
+        "rating": 3.3,
+        "price_category": "Budget friendly",
+        "menu": [
+            "Chicken Biriyani",
+            "Chicken Fry",
+            "Chicken Curry",
+            "Porotta",
+            "Beef Roast"
+        ],
+        "crowd_by_hour": {
+            "8.5-12": "Low",
+            "12-15": "Low",
+            "15-18": "Low",
+            "18-22": "Medium"
+        }
+    },
+
+    "Aiswarya kitchen": {
+        "rating": 3.6,
+        "price_category": "Moderately priced",
+        "menu": [
+            "Porotta",
+            "Chicken Curry",
+            "Chilly Chicken",
+            "Beef Roast",
+            "Plain Dosa",
+            "Thattu Dosa"
+        ],
+        "crowd_by_hour": {
+            "8.5-12": "Low",
+            "12-15": "Medium",
+            "15-18": "Low",
+            "18-22": "Medium"
+        }
+    },
+
+    "Appa veg restaurant": {
+        "rating": 4.0,
+        "price_category": "Moderately priced",
+        "menu": [
+            "Masala Dosa",
+            "Veg Fried Rice",
+            "Veg Biriyani",
+            "Chana Bhatura"
+        ],
+        "crowd_by_hour": {
+            "8.5-12": "Low",
+            "12-15": "Medium",
+            "15-18": "Low",
+            "18-22": "High"
+        }
+    }
+}
+
+
+# 2. General Operating Hours
+
+OPENING_TIME = "08:30"
+CLOSING_TIME = "22:00"
+
+
+# 3. Convert Time into Minutes
+
+def time_to_minutes(time_str):
+    """Convert HH:MM into minutes."""
+
+    hour, minute = map(int, time_str.split(":"))
+
+    return hour * 60 + minute
+
+
+# 4. Get Crowd Level
+
+def get_crowd_level(time_str, crowd_schedule):
+    """Determine crowd level based on entered time."""
+
+    current_time = time_to_minutes(time_str)
+
+    for time_window, level in crowd_schedule.items():
+
+        start, end = map(float, time_window.split("-"))
+
+        start_minutes = int(start * 60)
+        end_minutes = int(end * 60)
+
+        if start_minutes <= current_time < end_minutes:
+            return level
+
+    return "Closed"
+
+
+# 5. Categorize and Recommend Restaurants
+
+def recommend_food_courts(target_time):
+
+    categories = {
+        "Recommended": [],
+        "Good enough": [],
+        "Average": []
+    }
+
+    closed_restaurants = []
+
+    # Crowd priority
+    crowd_weight = {
+        "Low": 1,
+        "Medium": 2,
+        "High": 3
+    }
+
+    current_minutes = time_to_minutes(target_time)
+
+    for name, data in food_courts.items():
+
+        # Check individual restaurant opening and closing times
+        restaurant_opening = time_to_minutes(
+            data.get("opening_time", OPENING_TIME)
+        )
+
+        restaurant_closing = time_to_minutes(
+            data.get("closing_time", CLOSING_TIME)
+        )
+
+        # Check whether restaurant is open
+        if not (
+            restaurant_opening <= current_minutes < restaurant_closing
+        ):
+
+            closed_restaurants.append({
+                "name": name,
+                "opening_time": data.get(
+                    "opening_time", OPENING_TIME
+                ),
+                "closing_time": data.get(
+                    "closing_time", CLOSING_TIME
+                )
+            })
+
+            continue
+
+        # Determine crowd level
+        current_crowd = get_crowd_level(
+            target_time,
+            data["crowd_by_hour"]
+        )
+
+        if current_crowd == "Closed":
+
+            closed_restaurants.append({
+                "name": name,
+                "opening_time": data.get(
+                    "opening_time", OPENING_TIME
+                ),
+                "closing_time": data.get(
+                    "closing_time", CLOSING_TIME
+                )
+            })
+
+            continue
+
+        rating = data["rating"]
+
+        restaurant = {
+            "name": name,
+            "rating": rating,
+            "crowd": current_crowd,
+            "price_category": data["price_category"],
+            "menu": data["menu"],
+            "status": "Open"
+        }
+
+        # Classify based on rating
+        if rating > 4.5:
+
+            categories["Recommended"].append(restaurant)
+
+        elif rating >= 4.0:
+
+            categories["Good enough"].append(restaurant)
+
+        else:
+
+            categories["Average"].append(restaurant)
+
+    # Sort by highest rating first,
+    # then by lowest crowd level
+    for category in categories:
+
+        categories[category].sort(
+            key=lambda x: (
+                -x["rating"],
+                crowd_weight[x["crowd"]]
+            )
+        )
+
+    return categories, closed_restaurants
+
+
+# 6. Main Program / User Interface
+
+def main():
+
+    print("=" * 65)
+    print("              SMART FOOD COURT RECOMMENDER")
+    print("=" * 65)
+
+    # Get current time or allow manual input
+    test_time = input(
+        "\nEnter time (HH:MM) [Press Enter for current time]: "
+    )
+
+    if not test_time:
+
+        test_time = datetime.datetime.now().strftime("%H:%M")
+
+    # Validate time format
+    try:
+
+        datetime.datetime.strptime(test_time, "%H:%M")
+
+    except ValueError:
+
+        print("\nInvalid time! Please enter time in HH:MM format.")
+        return
+
+    current_minutes = time_to_minutes(test_time)
+
+    opening_minutes = time_to_minutes(OPENING_TIME)
+    closing_minutes = time_to_minutes(CLOSING_TIME)
+
+    print(f"\nAnalyzing restaurants for {test_time}...")
+
+    # Check general operating hours
+    if not (
+        opening_minutes <= current_minutes < closing_minutes
+    ):
+
+        print("\n" + "=" * 65)
+
+        print(
+            "All the restaurants in the vicinity are closed. "
+            "You might want to check farther out for restaurants "
+            "that are still open."
+        )
+
+        print("=" * 65)
+
+        return
+
+    # Generate recommendations
+    results, closed_restaurants = recommend_food_courts(
+        target_time=test_time
+    )
+
+    print("\n" + "=" * 65)
+    print("                 RESTAURANT RECOMMENDATIONS")
+    print("=" * 65)
+
+    # Display rating categories in order
+    for category, restaurants in results.items():
+
+        print(f"\n{'-' * 65}")
+        print(f"  {category.upper()}")
+        print(f"{'-' * 65}")
+
+        if not restaurants:
+
+            print("  No restaurants found in this category.")
+
+            continue
+
+        for i, place in enumerate(restaurants, 1):
+
+            print(f"\n{i}. {place['name']}")
+
+            print(f"   Status         : {place['status']}")
+
+            print(f"   Rating         : {place['rating']}/5")
+
+            print(f"   Crowd Level    : {place['crowd']}")
+
+            print(f"   Cost Category  : {place['price_category']}")
+
+            print(
+                f"   Menu Highlights: "
+                f"{', '.join(place['menu'][:3])}"
+            )
+
+    # Display closed restaurants separately
+    print(f"\n{'-' * 65}")
+    print("                 CLOSED RESTAURANTS")
+    print(f"{'-' * 65}")
+
+    if not closed_restaurants:
+
+        print("  No restaurants are currently closed.")
+
+    else:
+
+        for place in closed_restaurants:
+
+            print(f"\n- {place['name']}")
+
+            print("  Status        : CLOSED")
+
+            print(f"  Opening Time  : {place['opening_time']}")
+
+            print(f"  Closing Time  : {place['closing_time']}")
+
+    print("\n" + "=" * 65)
+    print("                 END OF RECOMMENDATIONS")
+    print("=" * 65)
+
+
+# 7. Execute Program
+
+if __name__ == "__main__":
+    main()
